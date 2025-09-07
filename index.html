@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Event Frame</title>
+  <style>
+    body, html {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      height: 100%;
+      background: black;
+      font-family: Arial, sans-serif;
+    }
+    video {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    img.frame {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    button.capture {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 70px;
+      height: 70px;
+      border: 4px solid white;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+      z-index: 10;
+      box-shadow: 0 0 10px rgba(0,0,0,0.5);
+    }
+    button.capture:active {
+      transform: translateX(-50%) scale(0.9);
+    }
+
+    /* Popup styles */
+    .popup {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.8);
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      z-index: 20;
+    }
+    .popup img {
+      max-width: 90%;
+      max-height: 70%;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .popup .actions {
+      display: flex;
+      gap: 15px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .popup button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .download {
+      background: #4CAF50;
+      color: white;
+    }
+    .share {
+      background: #E1306C;
+      color: white;
+    }
+    .close {
+      background: #f44336;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+  <video id="camera" autoplay playsinline></video>
+  <img src="frame.png" class="frame" alt="Event Frame">
+
+  <button id="capture" class="capture"></button>
+  <canvas id="snapshot" style="display:none;"></canvas>
+
+  <!-- Popup Preview -->
+  <div class="popup" id="popup">
+    <img id="preview" src="" alt="Captured photo">
+    <div class="actions">
+      <button id="download" class="download">⬇️ Download</button>
+      <button id="share" class="share">📲 Instagram Story</button>
+      <button id="close" class="close">❌ Retake</button>
+    </div>
+  </div>
+
+  <script>
+    const video = document.getElementById('camera');
+    const button = document.getElementById('capture');
+    const canvas = document.getElementById('snapshot');
+    const frame = document.querySelector('img.frame');
+    const popup = document.getElementById('popup');
+    const preview = document.getElementById('preview');
+    const downloadBtn = document.getElementById('download');
+    const closeBtn = document.getElementById('close');
+    const shareBtn = document.getElementById('share');
+
+    let lastPhoto = null;
+
+    // Try rear camera first, fallback to selfie
+    navigator.mediaDevices.getUserMedia({ 
+      video: { facingMode: { exact: "environment" } } 
+    })
+    .then(stream => {
+      video.srcObject = stream;
+    })
+    .catch(() => {
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } })
+        .then(stream => {
+          video.srcObject = stream;
+        })
+        .catch(err => {
+          alert("Camera access is required.");
+          console.error(err);
+        });
+    });
+
+    // Capture photo
+    button.addEventListener('click', () => {
+      const context = canvas.getContext('2d');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      context.drawImage(frame, 0, 0, canvas.width, canvas.height);
+
+      lastPhoto = canvas.toDataURL("image/png");
+      preview.src = lastPhoto;
+      popup.style.display = "flex";
+    });
+
+    // Download photo
+    downloadBtn.addEventListener('click', () => {
+      if (lastPhoto) {
+        const link = document.createElement('a');
+        link.download = 'event-photo.png';
+        link.href = lastPhoto;
+        link.click();
+      }
+    });
+
+    // Share to Instagram Story
+    shareBtn.addEventListener('click', () => {
+      if (navigator.userAgent.includes("Instagram")) {
+        // If inside Instagram browser
+        alert("Long press the photo to save, then post directly to your Story!");
+      } else {
+        // Open Instagram Story camera
+        window.location.href = "instagram://story-camera";
+        alert("Photo saved! Open Instagram and paste/upload into your Story.");
+        
+        // Auto download as backup
+        if (lastPhoto) {
+          const link = document.createElement('a');
+          link.download = 'event-photo.png';
+          link.href = lastPhoto;
+          link.click();
+        }
+      }
+    });
+
+    // Close popup (retake)
+    closeBtn.addEventListener('click', () => {
+      popup.style.display = "none";
+    });
+  </script>
+</body>
+</html>
